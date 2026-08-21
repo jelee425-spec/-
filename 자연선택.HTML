@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>자연선택 모의실험</title>
+    <!-- 그래프를 그리기 위한 Chart.js 라이브러리 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Malgun Gothic', sans-serif;
+            text-align: center;
+            background-color: #f4f4f9;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 { color: #333; }
+        #setup-screen, #result-screen {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            display: inline-block;
+            margin-top: 20px;
+        }
+        #game-container {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+        }
+        #info-bar {
+            width: 800px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        /* 게임 보드 설정 */
+        #game-board {
+            width: 800px;
+            height: 600px;
+            border: 3px solid #333;
+            position: relative;
+            overflow: hidden;
+            cursor: crosshair;
+            border-radius: 10px;
+        }
+        /* 개체 디자인 */
+        .bug {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            position: absolute;
+            box-shadow: 0 0 4px rgba(0,0,0,0.4);
+        }
+        /* 색상 정의 */
+        .color-red { background-color: #ff4d4d; }
+        .color-yellow { background-color: #ffd700; }
+        .color-green { background-color: #32cd32; }
+        .color-blue { background-color: #1e90ff; }
+        
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            background-color: #333;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+        button:hover { background-color: #555; }
+        canvas { max-width: 800px; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <h1>자연선택 모의실험</h1>
+
+    <!-- 시작 설정 화면 -->
+    <div id="setup-screen">
+        <h2>환경(배경색)을 선택하세요</h2>
+        <select id="bg-color" style="font-size: 18px; padding: 5px;">
+            <option value="#ff4d4d">빨강 (Red)</option>
+            <option value="#ffd700">노랑 (Yellow)</option>
+            <option value="#32cd32">초록 (Green)</option>
+            <option value="#1e90ff">파랑 (Blue)</option>
+        </select>
+        <br>
+        <button onclick="startGame()">실험 시작</button>
+    </div>
+
+    <!-- 게임 진행 화면 -->
+    <div id="game-container">
+        <div id="info-bar">
+            <span id="gen-display">세대: 1 / 5</span>
+            <!-- 10초로 수정됨 -->
+            <span id="timer-display" style="color: red;">남은 시간: 10초</span>
+        </div>
+        <div id="game-board"></div>
+    </div>
+
+    <!-- 결과 그래프 화면 -->
+    <div id="result-screen" style="display: none;">
+        <h2>실험 결과 (세대별 개체 비율)</h2>
+        <canvas id="resultChart"></canvas>
+        <button onclick="location.reload()">다시 하기</button>
+    </div>
+
+    <script>
+        const colors = ['red', 'yellow', 'green', 'blue'];
+        const colorMap = {
+            'red': '#ff4d4d',
+            'yellow': '#ffd700',
+            'green': '#32cd32',
+            'blue': '#1e90ff'
+        };
+
+        let currentGen = 1;
+        let maxGen = 5;
+        let population = [];
+        let history = []; 
+        let timerInterval;
+
+        function startGame() {
+            document.getElementById('setup-screen').style.display = 'none';
+            document.getElementById('game-container').style.display = 'flex';
+            
+            let bgColor = document.getElementById('bg-color').value;
+            document.getElementById('game-board').style.backgroundColor = bgColor;
+
+            colors.forEach(color => {
+                for(let i=0; i<10; i++) population.push(color);
+            });
+
+            startGeneration();
+        }
+
+        function startGeneration() {
+            document.getElementById('gen-display').innerText = `세대: ${currentGen} / ${maxGen}`;
+            const board = document.getElementById('game-board');
+            board.innerHTML = ''; 
+
+            population.forEach((color, index) => {
+                let bug = document.createElement('div');
+                bug.className = `bug color-${color}`;
+                bug.id = `bug-${index}`;
+                bug.style.left = Math.random() * 95 + '%';
+                bug.style.top = Math.random() * 95 + '%';
+                
+                bug.onclick = function() {
+                    board.removeChild(this);
+                    let removeIdx = population.indexOf(color);
+                    if(removeIdx > -1) population.splice(removeIdx, 1);
+                };
+                
+                board.appendChild(bug);
+            });
+
+            // 움직이는 코드(moveInterval)가 삭제되었습니다.
+
+            // 10초 타이머 시작
+            let timeLeft = 10;
+            document.getElementById('timer-display').innerText = `남은 시간: ${timeLeft}초`;
+            
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                document.getElementById('timer-display').innerText = `남은 시간: ${timeLeft}초`;
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    endGeneration();
+                }
+            }, 1000);
+        }
+
+        function endGeneration() {
+            let survivors = [...population];
+            population = population.concat(survivors);
+
+            if (currentGen === 2) {
+                let mutateCount = Math.floor(population.length * 0.1);
+                for (let i = 0; i < mutateCount; i++) {
+                    let randomIdx = Math.floor(Math.random() * population.length);
+                    let randomColor = colors[Math.floor(Math.random() * colors.length)];
+                    population[randomIdx] = randomColor;
+                }
+                alert('2세대가 끝나고 돌연변이가 발생했습니다! (전체의 10% 색상 변경)');
+            }
+
+            recordData();
+
+            if (currentGen < maxGen) {
+                currentGen++;
+                alert(`${currentGen-1}세대가 종료되었습니다. 생존자가 번식하여 2배가 되었습니다. 확인을 누르면 다음 세대가 시작됩니다.`);
+                startGeneration();
+            } else {
+                showResults();
+            }
+        }
+
+        function recordData() {
+            let counts = { red: 0, yellow: 0, green: 0, blue: 0 };
+            population.forEach(c => counts[c]++);
+            
+            let total = population.length || 1; 
+            history.push({
+                red: (counts.red / total) * 100,
+                yellow: (counts.yellow / total) * 100,
+                green: (counts.green / total) * 100,
+                blue: (counts.blue / total) * 100
+            });
+        }
+
+        function showResults() {
+            document.getElementById('game-container').style.display = 'none';
+            document.getElementById('result-screen').style.display = 'block';
+
+            const ctx = document.getElementById('resultChart').getContext('2d');
+            const labels = ['1세대', '2세대', '3세대', '4세대', '5세대'];
+
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: '빨강 (%)', data: history.map(h => h.red), borderColor: '#ff4d4d', backgroundColor: '#ff4d4d', tension: 0.1, fill: false },
+                        { label: '노랑 (%)', data: history.map(h => h.yellow), borderColor: '#ffd700', backgroundColor: '#ffd700', tension: 0.1, fill: false },
+                        { label: '초록 (%)', data: history.map(h => h.green), borderColor: '#32cd32', backgroundColor: '#32cd32', tension: 0.1, fill: false },
+                        { label: '파랑 (%)', data: history.map(h => h.blue), borderColor: '#1e90ff', backgroundColor: '#1e90ff', tension: 0.1, fill: false }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: { display: true, text: '비율 (%)' }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
